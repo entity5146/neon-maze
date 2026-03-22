@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NEON MAZE</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* ─── RESET & BASE ─── */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+:root{
+  --cy:#00e5ff;--mg:#ff0080;--ye:#ffe600;--gn:#00ff9d;--or:#ff6b00;
+  --bg:#020818;--sf:#060d22;--sf2:#0a1630;--bd:rgba(255,255,255,.07);
+  --cy2:rgba(0,229,255,.15);--mg2:rgba(255,0,128,.15);--ye2:rgba(255,230,0,.15);--gn2:rgba(0,255,157,.15);
+}
+html,body{height:100%;overflow-x:hidden;}
+body{background:var(--bg);color:#c8d8ff;font-family:'Share Tech Mono',monospace;position:relative;}
+
+/* ─── BACKGROUND GRID ─── */
+#bg-canvas{position:fixed;inset:0;z-index:0;opacity:.4;pointer-events:none;}
+.scanlines{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.06) 2px,rgba(0,0,0,.06) 4px);}
+.vignette{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 40%,rgba(2,8,24,.8) 100%);}
+
+/* ─── APP ─── */
+#app{position:relative;z-index:2;max-width:420px;margin:0 auto;padding:14px;min-height:100vh;}
+.screen{display:none;animation:fadein .25s ease;}.screen.active{display:block;}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ─── TYPOGRAPHY ─── */
+.title{font-family:'Orbitron',sans-serif;font-weight:900;font-size:34px;text-align:center;
+  color:var(--cy);letter-spacing:6px;line-height:1;
+  text-shadow:0 0 10px var(--cy),0 0 30px var(--cy),0 0 80px rgba(0,229,255,.3);}
+.sub{font-size:9px;text-align:center;color:var(--mg);letter-spacing:6px;
+  text-shadow:0 0 8px var(--mg);margin:5px 0 0;}
+.sl{font-size:8px;letter-spacing:4px;color:rgba(0,229,255,.35);text-transform:uppercase;margin-bottom:6px;
+  display:flex;align-items:center;gap:8px;}
+.sl::before,.sl::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(0,229,255,.2),transparent);}
+@keyframes flicker{0%,92%,94%,96%,100%{opacity:1}93%{opacity:.2}95%{opacity:.7}}
+.flicker{animation:flicker 6s infinite;}
+
+/* ─── DIVIDERS ─── */
+.divider{display:flex;align-items:center;gap:10px;margin:10px 0;}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--bd),transparent);}
+.divider span{font-size:8px;letter-spacing:3px;color:rgba(255,255,255,.15);}
+
+/* ─── BUTTONS ─── */
+.btn{display:block;width:100%;background:transparent;
+  border:1px solid var(--cy);color:var(--cy);
+  font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px;
+  padding:13px 16px;cursor:pointer;text-transform:uppercase;transition:.18s;margin-top:8px;
+  position:relative;overflow:hidden;clip-path:polygon(8px 0%,100% 0%,100% calc(100% - 8px),calc(100% - 8px) 100%,0% 100%,0% 8px);}
+.btn::before{content:'';position:absolute;left:-100%;top:0;width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(0,229,255,.12),transparent);transition:.5s;}
+.btn:active::before{left:150%;}
+.btn:active{background:var(--cy2);transform:scale(.98);}
+.btn-m{border-color:var(--mg);color:var(--mg);clip-path:polygon(8px 0%,100% 0%,100% calc(100% - 8px),calc(100% - 8px) 100%,0% 100%,0% 8px);}
+.btn-m::before{background:linear-gradient(90deg,transparent,rgba(255,0,128,.12),transparent);}
+.btn-m:active{background:var(--mg2);}
+.btn-y{border-color:var(--ye);color:var(--ye);clip-path:polygon(8px 0%,100% 0%,100% calc(100% - 8px),calc(100% - 8px) 100%,0% 100%,0% 8px);}
+.btn-y:active{background:var(--ye2);}
+.btn-g{border-color:var(--gn);color:var(--gn);}
+.btn-g:active{background:var(--gn2);}
+.btn-sm{font-size:10px;padding:9px 12px;letter-spacing:2px;}
+.btn-launch{font-size:13px;letter-spacing:5px;padding:15px;
+  background:linear-gradient(135deg,rgba(0,229,255,.05),rgba(0,229,255,.1));
+  border-width:2px;font-family:'Orbitron',sans-serif;font-weight:700;}
+
+/* ─── INPUTS ─── */
+input[type=text]{
+  background:rgba(0,229,255,.04);border:none;border-bottom:1px solid rgba(0,229,255,.25);
+  color:#e0eaff;font-family:'Share Tech Mono',monospace;font-size:13px;
+  padding:9px 10px;width:100%;outline:none;transition:.25s;letter-spacing:1px;}
+input[type=text]:focus{border-bottom-color:var(--cy);background:rgba(0,229,255,.07);
+  box-shadow:0 4px 20px rgba(0,229,255,.08);}
+
+/* ─── PLAYER COUNT ─── */
+.pc-grid{display:flex;gap:6px;margin:8px 0 18px;}
+.pc-btn{flex:1;background:var(--sf);border:1px solid var(--bd);color:rgba(136,153,204,.6);
+  font-family:'Share Tech Mono',monospace;font-size:13px;padding:10px 4px;cursor:pointer;text-align:center;
+  transition:.15s;clip-path:polygon(4px 0%,100% 0%,100% calc(100% - 4px),calc(100% - 4px) 100%,0% 100%,0% 4px);}
+.pc-btn.on{border-color:var(--cy);color:var(--cy);background:var(--cy2);
+  box-shadow:0 0 12px rgba(0,229,255,.25),inset 0 0 8px rgba(0,229,255,.05);}
+
+/* ─── PLAYER ROW SETUP ─── */
+.prow{display:flex;align-items:center;gap:10px;margin-top:10px;position:relative;}
+.pdot{width:12px;height:12px;border-radius:50%;flex-shrink:0;position:relative;}
+.pdot::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:1px solid currentColor;opacity:.3;}
+
+/* ─── LEGEND ─── */
+.legend{background:var(--sf);border:1px solid var(--bd);padding:12px 14px;margin-top:16px;
+  clip-path:polygon(12px 0%,100% 0%,100% calc(100% - 12px),calc(100% - 12px) 100%,0% 100%,0% 12px);}
+.lrow{display:flex;align-items:flex-start;gap:11px;margin-bottom:10px;}
+.lic{width:36px;height:36px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:15px;border:1px solid;}
+.ltxt{font-size:10px;line-height:1.55;color:rgba(136,153,204,.7);}
+.lnm{font-size:10px;letter-spacing:2px;margin-bottom:3px;font-weight:bold;}
+
+/* ─── STATUS BAR ─── */
+.pbar{display:flex;align-items:center;gap:7px;padding:6px 9px;
+  border:1px solid transparent;margin-bottom:2px;transition:.3s;
+  clip-path:polygon(6px 0%,100% 0%,100% calc(100% - 6px),calc(100% - 6px) 100%,0% 100%,0% 6px);}
+.pbar.act{border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.025);}
+.pbar.dead{opacity:.25;filter:grayscale(.8);}
+.pname{font-size:10px;min-width:48px;letter-spacing:1px;}
+.hpt{flex:1;height:5px;background:rgba(255,255,255,.06);border-radius:0;overflow:hidden;position:relative;}
+.hpt::before{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent,transparent 8px,rgba(0,0,0,.4) 8px,rgba(0,0,0,.4) 9px);
+  z-index:1;pointer-events:none;}
+.hpf{height:100%;transition:width .5s cubic-bezier(.4,0,.2,1);}
+.php{font-size:9px;min-width:32px;text-align:right;letter-spacing:1px;font-family:'Orbitron',sans-serif;font-size:8px;}
+
+/* ─── TURN BANNER ─── */
+.tnb{display:flex;align-items:center;gap:9px;padding:7px 10px;margin-bottom:4px;
+  background:rgba(255,255,255,.02);border-left:2px solid;
+  clip-path:polygon(0 0,100% 0,100% 100%,0 100%);}
+@keyframes tbpulse{0%,100%{opacity:.6}50%{opacity:1}}
+.tnb-dot{width:8px;height:8px;border-radius:50%;animation:tbpulse 1.5s infinite;}
+.tnb-txt{font-size:10px;letter-spacing:3px;}
+
+/* ─── MAZE ─── */
+.mzwrap{overflow:auto;margin:6px 0;border-radius:2px;
+  box-shadow:0 0 0 1px rgba(0,229,255,.12),0 0 40px rgba(0,229,255,.06),inset 0 0 30px rgba(0,0,10,.5);}
+
+/* ─── CARDS ─── */
+.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0;}
+.card{
+  width:52px;height:72px;border-radius:4px;
+  display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;user-select:none;position:relative;overflow:hidden;
+  border:1px solid transparent;transition:transform .15s,box-shadow .15s;
+  clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));}
+/* card corner marks */
+.card::before,.card::after{
+  content:'';position:absolute;width:6px;height:6px;border-color:inherit;border-style:solid;opacity:.4;}
+.card::before{top:3px;left:3px;border-width:1px 0 0 1px;}
+.card::after{bottom:3px;right:3px;border-width:0 1px 1px 0;}
+.card:active{transform:translateY(-6px) scale(1.05);}
+.ctop{font-size:7px;letter-spacing:1.5px;position:absolute;top:7px;width:100%;text-align:center;opacity:.7;}
+.cval{font-family:'Orbitron',sans-serif;font-weight:900;line-height:1;margin-top:4px;}
+.cval-lg{font-size:26px;}
+.cval-sm{font-size:18px;}
+.csub{font-size:7px;position:absolute;bottom:7px;width:100%;text-align:center;opacity:.5;letter-spacing:1px;}
+/* STD */
+.cn{background:linear-gradient(160deg,#040e20,#061428);border-color:rgba(0,229,255,.35);color:var(--cy);}
+.cn:active{background:linear-gradient(160deg,#061828,#082030);box-shadow:0 0 20px rgba(0,229,255,.35);}
+/* NANO */
+.cna{background:linear-gradient(160deg,#031410,#051a14);border-color:rgba(0,255,157,.35);color:var(--gn);}
+.cna:active{box-shadow:0 0 20px rgba(0,255,157,.35);}
+/* PAREFU */
+.cfw{background:linear-gradient(160deg,#141200,#1a1800);border-color:rgba(255,230,0,.35);color:var(--ye);}
+.cfw:active{box-shadow:0 0 20px rgba(255,230,0,.35);}
+/* SPECTRE */
+.cgh{background:linear-gradient(160deg,#180010,#200018);border-color:rgba(255,0,128,.35);color:var(--mg);}
+.cgh:active{box-shadow:0 0 20px rgba(255,0,128,.35);}
+/* PORTAIL */
+.cpt{background:linear-gradient(160deg,#050d24,#081428);border-color:rgba(68,170,255,.45);color:#4af;}
+.cpt:active{box-shadow:0 0 22px rgba(68,170,255,.5);}
+/* RIPOSTE */
+.crp{background:linear-gradient(160deg,#1a0800,#220e00);border-color:rgba(255,136,40,.45);color:#f84;}
+.crp:active{box-shadow:0 0 22px rgba(255,136,40,.5);}
+/* card shimmer */
+.card-shine{position:absolute;inset:0;
+  background:linear-gradient(135deg,transparent 30%,rgba(255,255,255,.04) 50%,transparent 70%);
+  pointer-events:none;}
+
+/* ─── D-PAD ─── */
+.dpad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px);gap:5px;margin:8px auto;width:fit-content;}
+.dpb{background:var(--sf2);font-size:20px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:.1s;user-select:none;
+  border:1px solid rgba(0,229,255,.2);color:var(--cy);
+  clip-path:polygon(6px 0%,100% 0%,100% calc(100% - 6px),calc(100% - 6px) 100%,0% 100%,0% 6px);}
+.dpb:active{background:var(--cy2);transform:scale(.85);box-shadow:0 0 16px rgba(0,229,255,.3);}
+.dpy{border-color:rgba(255,230,0,.3);color:var(--ye);}.dpy:active{background:var(--ye2);box-shadow:0 0 16px rgba(255,230,0,.3);}
+.dpm{border-color:rgba(255,0,128,.3);color:var(--mg);}.dpm:active{background:var(--mg2);box-shadow:0 0 16px rgba(255,0,128,.3);}
+.dpc{background:rgba(0,0,20,.5);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;
+  clip-path:polygon(6px 0%,100% 0%,100% calc(100% - 6px),calc(100% - 6px) 100%,0% 100%,0% 6px);}
+
+/* ─── MOVE COUNTER ─── */
+.mctr{text-align:center;padding:6px 0 2px;}
+.mctr-num{font-family:'Orbitron',sans-serif;font-weight:900;font-size:28px;color:var(--cy);
+  text-shadow:0 0 20px var(--cy);display:block;line-height:1;}
+.mctr-lbl{font-size:8px;letter-spacing:4px;color:rgba(0,229,255,.4);margin-top:2px;}
+
+/* ─── CHOICE PANEL ─── */
+.chw{display:flex;gap:8px;margin:8px 0;}
+.chw .btn{margin:0;flex:1;}
+
+/* ─── INFO BAR ─── */
+.infobar{
+  background:rgba(0,229,255,.03);border-left:2px solid rgba(0,229,255,.3);
+  padding:8px 12px;font-size:10px;color:rgba(100,130,180,.8);
+  margin:5px 0;min-height:30px;line-height:1.55;transition:.2s;letter-spacing:.5px;}
+
+/* ─── LOG ─── */
+.logwrap{background:rgba(0,0,15,.6);border:1px solid var(--bd);
+  padding:6px 10px;font-size:10px;color:rgba(68,85,119,.9);
+  max-height:72px;overflow-y:auto;margin:4px 0;line-height:1.7;
+  font-family:'Share Tech Mono',monospace;letter-spacing:.5px;}
+.logwrap .lc{color:rgba(0,229,255,.8);}.logwrap .lm{color:rgba(255,0,128,.8);}
+.logwrap .ly{color:rgba(255,230,0,.8);}.logwrap .lg{color:rgba(0,255,157,.8);}
+.logwrap .lpt{color:rgba(68,170,255,.9);}.logwrap .lrp{color:rgba(255,136,40,.9);}
+
+/* ─── DUEL SCREEN ─── */
+#screen-duel{background:rgba(8,0,12,.95);}
+.duel-bg{position:absolute;inset:0;background:
+  radial-gradient(circle at 30% 50%,rgba(255,0,128,.06) 0%,transparent 60%),
+  radial-gradient(circle at 70% 50%,rgba(0,229,255,.06) 0%,transparent 60%);
+  pointer-events:none;}
+.dtitle{font-family:'Orbitron',sans-serif;font-weight:900;font-size:28px;text-align:center;
+  color:var(--mg);text-shadow:0 0 15px var(--mg),0 0 40px rgba(255,0,128,.3);
+  letter-spacing:6px;padding:16px 0 12px;}
+.dvs{display:flex;align-items:center;gap:8px;padding:9px 12px;
+  border:1px solid var(--bd);margin-bottom:3px;
+  clip-path:polygon(6px 0%,100% 0%,100% calc(100% - 6px),calc(100% - 6px) 100%,0% 100%,0% 6px);}
+.dvs.active-fighter{border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.03);}
+.vs-label{text-align:center;font-family:'Orbitron',sans-serif;font-size:11px;
+  font-weight:900;color:rgba(255,255,255,.12);letter-spacing:6px;padding:3px 0;}
+.dins{text-align:center;font-size:11px;letter-spacing:2px;margin:10px 0;min-height:20px;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}.pulse{animation:pulse 1.4s infinite;}
+
+/* ─── FLASH OVERLAY ─── */
+#flash{position:fixed;inset:0;z-index:100;pointer-events:none;opacity:0;transition:opacity .08s;}
+@keyframes flashgo{0%{opacity:.4}100%{opacity:0}}
+.flashing{animation:flashgo .3s ease-out forwards;}
+
+/* ─── GAMEOVER ─── */
+#screen-gameover{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;}
+#screen-gameover.active{display:flex;}
+.go-trophy{font-size:60px;display:block;margin-bottom:20px;
+  filter:drop-shadow(0 0 20px rgba(255,230,0,.5));}
+@keyframes wglow{0%,100%{text-shadow:0 0 20px var(--cy),0 0 60px rgba(0,229,255,.3)}
+  50%{text-shadow:0 0 40px var(--cy),0 0 100px rgba(0,229,255,.5),0 0 160px rgba(0,229,255,.2)}}
+.gown{font-family:'Orbitron',sans-serif;font-size:22px;font-weight:900;margin:16px 0 6px;animation:wglow 2s infinite;}
+.go-sub{font-size:8px;color:rgba(51,68,102,.9);letter-spacing:5px;margin-bottom:32px;}
+
+/* ─── DECORATIVE HEADER LINES ─── */
+.header-deco{text-align:center;padding:20px 0 16px;position:relative;}
+.header-deco::after{content:'▼ ▼ ▼';display:block;font-size:7px;letter-spacing:6px;
+  color:rgba(0,229,255,.2);margin-top:6px;}
+.corner-deco{position:absolute;width:20px;height:20px;border-color:rgba(0,229,255,.2);}
+.corner-tl{top:18px;left:0;border-style:solid none none solid;border-width:1px 0 0 1px;}
+.corner-tr{top:18px;right:0;border-style:solid solid none none;border-width:1px 1px 0 0;}
+.corner-bl{bottom:0;left:0;border-style:none none solid solid;border-width:0 0 1px 1px;}
+.corner-br{bottom:0;right:0;border-style:none solid solid none;border-width:0 1px 1px 0;}
+
+/* ─── SECTION PANEL ─── */
+.panel{background:var(--sf);border:1px solid var(--bd);
+  clip-path:polygon(10px 0%,100% 0%,100% calc(100% - 10px),calc(100% - 10px) 100%,0% 100%,0% 10px);
+  padding:12px 14px;margin-top:10px;}
+.panel-y{background:rgba(20,18,0,.8);border-color:rgba(255,230,0,.2);}
+.panel-m{background:rgba(20,0,14,.8);border-color:rgba(255,0,128,.2);}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div id="flash"></div>
+
+<div id="app">
+
+<!-- ══ SETUP ══ -->
+<div id="screen-setup" class="screen active">
+  <div class="header-deco">
+    <div class="corner-tl"></div><div class="corner-tr"></div>
+    <div class="title flicker">NEON MAZE</div>
+    <div class="sub">CYBERPUNK SURVIVAL · PASS &amp; PLAY</div>
+    <div class="corner-bl"></div><div class="corner-br"></div>
+  </div>
+
+  <div class="sl"><span>Joueurs</span></div>
+  <div class="pc-grid" id="pc-grid"></div>
+
+  <div class="sl"><span>Noms</span></div>
+  <div id="pname-inputs"></div>
+
+  <div class="panel" style="margin-top:18px;">
+    <div class="sl" style="margin-bottom:10px;"><span>Cartes</span></div>
+
+    <div class="lrow">
+      <div class="lic" style="background:rgba(0,229,255,.08);border-color:rgba(0,229,255,.3);color:var(--cy)">0–9</div>
+      <div><div class="lnm" style="color:var(--cy)">STANDARD</div>
+      <div class="ltxt">Déplace de [val] cases. En duel : inflige [val] dégâts.</div></div>
+    </div>
+
+    <div class="lrow">
+      <div class="lic" style="background:rgba(0,255,157,.08);border-color:rgba(0,255,157,.3);color:var(--gn);font-size:18px;">⊕</div>
+      <div><div class="lnm" style="color:var(--gn)">NANO-PATCH</div>
+      <div class="ltxt">Déplace de [val] cases. En duel : soigne [val] PV au lieu d'attaquer.</div></div>
+    </div>
+
+    <div class="lrow">
+      <div class="lic" style="background:rgba(255,230,0,.08);border-color:rgba(255,230,0,.3);color:var(--ye);font-size:18px;">▣</div>
+      <div><div class="lnm" style="color:var(--ye)">PARE-FEU</div>
+      <div class="ltxt">Bloque une case (3 tours) <b style="color:rgba(255,230,0,.5)">ou</b> Cumule 2 cartes (+4 mvt). En duel : attaque double (+4 dmg).</div></div>
+    </div>
+
+    <div class="lrow" style="margin-bottom:0">
+      <div class="lic" style="background:rgba(255,0,128,.08);border-color:rgba(255,0,128,.3);color:var(--mg);font-size:18px;">◈</div>
+      <div><div class="lnm" style="color:var(--mg)">SPECTRE</div>
+      <div class="ltxt">Détruit un mur adjacent (passage permanent). En duel : fuite sans élimination.</div></div>
+    </div>
+
+    <div class="lrow" style="margin-bottom:0;margin-top:10px">
+      <div class="lic" style="background:rgba(180,0,255,.08);border-color:rgba(180,0,255,.3);color:#cc44ff;font-size:18px;">⟁</div>
+      <div><div class="lnm" style="color:#cc44ff">TÉLÉPORTEURS (A, B)</div>
+      <div class="ltxt">Cases spéciales par paires. Entrer sur l'une téléporte instantanément à l'autre. Les déplacements restants sont conservés.</div></div>
+    </div>
+
+    <div class="lrow" style="margin-bottom:0;margin-top:10px">
+      <div class="lic" style="background:rgba(68,170,255,.08);border-color:rgba(68,170,255,.3);color:#4af;font-size:18px;">⟁</div>
+      <div><div class="lnm" style="color:#4af">PORTAIL <span style="color:rgba(68,170,255,.4);font-size:8px;">RARE</span></div>
+      <div class="ltxt">Hors combat : se téléporte sur un téléporteur au choix (A1/A2/B1/B2).<br>En duel : fuite + téléportation immédiate sur la destination choisie.</div></div>
+    </div>
+
+    <div class="lrow" style="margin-bottom:0;margin-top:10px">
+      <div class="lic" style="background:rgba(255,136,40,.08);border-color:rgba(255,136,40,.3);color:#f84;font-size:18px;">↩</div>
+      <div><div class="lnm" style="color:#f84">RIPOSTE <span style="color:rgba(255,136,40,.4);font-size:8px;">RARE</span></div>
+      <div class="ltxt">Hors combat : renvoie un adversaire à sa position précédente.<br>En duel : réfléchit les derniers dégâts reçus à l'attaquant.</div></div>
+    </div>
+
+    <div style="margin-top:10px;padding:7px 0 0;border-top:1px solid rgba(255,255,255,.05);font-size:9px;color:rgba(100,120,160,.6);letter-spacing:1px;">
+      ⬡ PV max : 50 · Apparition : 30 PV · Le Nano-Patch peut dépasser 30 PV jusqu'au max.
+    </div>
+  </div>
+
+  <button class="btn btn-launch" onclick="startGame()" style="margin-top:20px;">▶ LANCER LA PARTIE</button>
+</div>
+
+<!-- ══ GAME ══ -->
+<div id="screen-game" class="screen">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;">
+    <div class="title flicker" style="font-size:16px;letter-spacing:4px;">NEON MAZE</div>
+    <div style="font-size:8px;color:rgba(0,229,255,.3);letter-spacing:2px;" id="game-round">TOUR 1</div>
+  </div>
+
+  <div id="pstatus"></div>
+  <div class="divider"><span>CHAMP DE BATAILLE</span></div>
+  <div id="tnb"></div>
+  <div class="mzwrap"><canvas id="cvs"></canvas></div>
+
+  <!-- PICK -->
+  <div id="ph-pick" style="display:none">
+    <div class="divider"><span>MAIN DE <span id="pick-name" style="color:var(--cy)"></span></span></div>
+    <div class="hand" id="hand-pick"></div>
+    <div class="infobar" id="infobar">Sélectionne une carte pour jouer.</div>
+  </div>
+
+  <!-- MOVE -->
+  <div id="ph-move" style="display:none">
+    <div class="mctr">
+      <span class="mctr-num" id="mvleft">0</span>
+      <div class="mctr-lbl">DÉPLACEMENTS RESTANTS</div>
+    </div>
+    <div class="dpad">
+      <div></div><button class="dpb" onclick="move('N')">▲</button><div></div>
+      <button class="dpb" onclick="move('W')">◀</button><div class="dpc"></div><button class="dpb" onclick="move('E')">▶</button>
+      <div></div><button class="dpb" onclick="move('S')">▼</button><div></div>
+    </div>
+    <button class="btn btn-sm" onclick="endMove()">✓ FIN DU DÉPLACEMENT</button>
+  </div>
+
+  <!-- FW CHOICE -->
+  <div id="ph-fw-choice" style="display:none">
+    <div class="panel panel-y">
+      <div class="sl" style="color:rgba(255,230,0,.5);margin-bottom:8px;"><span>▣ PARE-FEU — CHOISIR UNE ACTION</span></div>
+      <div class="chw">
+        <button class="btn btn-y btn-sm" onclick="fwChoose('block')">⬛ BLOQUER</button>
+        <button class="btn btn-y btn-sm" onclick="fwChoose('double')">⊞ DOUBLER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FW BLOCK DIR -->
+  <div id="ph-fw-block" style="display:none">
+    <div class="panel panel-y">
+      <div class="sl" style="color:rgba(255,230,0,.5);margin-bottom:8px;"><span>▣ BLOQUER — CHOISIR LA DIRECTION</span></div>
+      <div class="dpad">
+        <div></div><button class="dpb dpy" onclick="fwBlock('N')">▲</button><div></div>
+        <button class="dpb dpy" onclick="fwBlock('W')">◀</button><div class="dpc"></div><button class="dpb dpy" onclick="fwBlock('E')">▶</button>
+        <div></div><button class="dpb dpy" onclick="fwBlock('S')">▼</button><div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FW DOUBLE PICK -->
+  <div id="ph-fw-double" style="display:none">
+    <div class="panel panel-y">
+      <div class="sl" style="color:rgba(255,230,0,.5);margin-bottom:8px;"><span>▣ DOUBLER — 2E CARTE (+4 PARE-FEU)</span></div>
+      <div class="hand" id="hand-fw-double"></div>
+    </div>
+  </div>
+
+  <!-- GHOST DIR -->
+  <div id="ph-ghost-dir" style="display:none">
+    <div class="panel panel-m">
+      <div class="sl" style="color:rgba(255,0,128,.5);margin-bottom:8px;"><span>◈ SPECTRE — MUR À DÉTRUIRE</span></div>
+      <div class="dpad">
+        <div></div><button class="dpb dpm" onclick="ghostWall('N')">▲</button><div></div>
+        <button class="dpb dpm" onclick="ghostWall('W')">◀</button><div class="dpc"></div><button class="dpb dpm" onclick="ghostWall('E')">▶</button>
+        <div></div><button class="dpb dpm" onclick="ghostWall('S')">▼</button><div></div>
+      </div>
+      <button class="btn btn-m btn-sm" onclick="ghostCancel()" style="margin-top:6px;">✕ ANNULER</button>
+    </div>
+  </div>
+
+  <!-- PORTAIL PICK -->
+  <div id="ph-portal" style="display:none">
+    <div class="panel" style="background:rgba(4,10,30,.9);border-color:rgba(68,170,255,.25);">
+      <div class="sl" style="color:rgba(68,170,255,.6);margin-bottom:10px;"><span>⟁ PORTAIL — CHOISIR UNE DESTINATION</span></div>
+      <div id="portal-choices" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;"></div>
+      <button class="btn btn-sm" onclick="portalCancel()" style="margin-top:8px;border-color:rgba(68,170,255,.3);color:rgba(68,170,255,.5);">✕ ANNULER</button>
+    </div>
+  </div>
+
+  <!-- RIPOSTE TARGET -->
+  <div id="ph-riposte" style="display:none">
+    <div class="panel" style="background:rgba(22,8,0,.9);border-color:rgba(255,136,40,.25);">
+      <div class="sl" style="color:rgba(255,136,40,.6);margin-bottom:10px;"><span>↩ RIPOSTE — CHOISIR UN ADVERSAIRE</span></div>
+      <div style="font-size:9px;color:rgba(255,136,40,.5);text-align:center;margin-bottom:8px;">Le joueur choisi revient à sa position précédente.</div>
+      <div id="riposte-choices" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;"></div>
+      <button class="btn btn-sm" onclick="riposteCancel()" style="margin-top:8px;border-color:rgba(255,136,40,.3);color:rgba(255,136,40,.5);">✕ ANNULER</button>
+    </div>
+  </div>
+
+  <div class="logwrap" id="glog"></div>
+</div>
+
+<!-- ══ DUEL ══ -->
+<div id="screen-duel" class="screen" style="position:relative;min-height:100vh;">
+  <div class="duel-bg"></div>
+  <div style="position:relative;padding:0;">
+    <div class="dtitle">⚔ DUEL</div>
+    <div id="duel-atk" class="dvs"></div>
+    <div class="vs-label">— VS —</div>
+    <div id="duel-def" class="dvs"></div>
+    <div class="divider" style="margin:12px 0 4px;"><span>ACTION</span></div>
+    <div class="dins pulse" id="dins"></div>
+    <div class="sl" style="margin-top:8px;"><span id="dhlabel">MAIN</span></div>
+    <div class="hand" id="duel-hand"></div>
+    <!-- FW in duel -->
+    <div id="ph-duel-fw" style="display:none">
+      <div class="panel panel-y">
+        <div class="sl" style="color:rgba(255,230,0,.5);margin-bottom:8px;"><span>▣ PARE-FEU (+4) — 2E CARTE</span></div>
+        <div class="hand" id="hand-duel-fw"></div>
+      </div>
+    </div>
+    <!-- PORTAIL in duel -->
+    <div id="ph-duel-portal" style="display:none">
+      <div class="panel" style="background:rgba(4,10,30,.9);border-color:rgba(68,170,255,.25);">
+        <div class="sl" style="color:rgba(68,170,255,.6);margin-bottom:10px;"><span>⟁ PORTAIL — FUIR + DESTINATION</span></div>
+        <div id="duel-portal-choices" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;"></div>
+      </div>
+    </div>
+    <div class="infobar" id="duel-info">Joue une carte pour attaquer, soigner ou agir.</div>
+    <div class="logwrap" id="dlog"></div>
+  </div>
+</div>
+
+<!-- ══ GAMEOVER ══ -->
+<div id="screen-gameover" class="screen">
+  <span class="go-trophy">🏆</span>
+  <div class="title flicker" style="font-size:24px;">VICTOIRE</div>
+  <div class="gown" id="goname"></div>
+  <div class="go-sub">DERNIER SURVIVANT</div>
+  <button class="btn btn-launch" onclick="goSetup()" style="width:200px;">↺ NOUVELLE PARTIE</button>
+</div>
+
+</div><!-- #app -->
+
+<script>
+// ─── BACKGROUND GRID ─────────────────────────────────────────
+(function(){
+  const cv=document.getElementById('bg-canvas');
+  const ctx=cv.getContext('2d');
+  let W,H,t=0;
+  function resize(){W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;}
+  resize();window.addEventListener('resize',resize);
+  const pts=[];for(let i=0;i<18;i++)pts.push({x:Math.random()*1000,y:Math.random()*1800,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.2,r:Math.random()*1.5+.5,op:Math.random()});
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    // grid
+    ctx.strokeStyle='rgba(0,80,160,.12)';ctx.lineWidth=1;
+    const gs=44;
+    for(let x=0;x<W;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for(let y=0;y<H;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+    // particles
+    t+=.008;
+    for(const p of pts){
+      p.x+=p.vx;p.y+=p.vy;
+      if(p.x<0)p.x=W;if(p.x>W)p.x=0;if(p.y<0)p.y=H;if(p.y>H)p.y=0;
+      const op=(.3+Math.sin(t+p.op*6)*.2)*p.op;
+      ctx.fillStyle=`rgba(0,229,255,${op})`;
+      ctx.beginPath();ctx.arc(p.x%W,p.y%H,p.r,0,Math.PI*2);ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ─── FLASH ───────────────────────────────────────────────────
+function flash(color='rgba(255,0,128,.25)'){
+  const el=document.getElementById('flash');
+  el.style.background=color;el.classList.remove('flashing');
+  void el.offsetWidth;el.classList.add('flashing');
+}
+
+// ─── CONSTANTS ───────────────────────────────────────────────
+const MW=11,MH=11,CELL=28,MAX_HP=50,START_HP=30,HAND=7,FW_VAL=4;
+const TELE_PAIRS=2;
+const TELE_COLORS=['#cc44ff','#ff6b00'];
+const TELE_LABELS=['A','B'];
+const COLORS=['#00e5ff','#ff0080','#ffe600','#00ff9d','#ff6b00','#ff4dff','#dd9900','#ffffff'];
+const DNAMES=['Ghost','Cyber','Neon','Blade','Flux','Nova','Zero','Hex'];
+const OPP={N:'S',S:'N',E:'W',W:'E'};
+const DDX={N:0,S:0,E:1,W:-1},DDY={N:-1,S:1,E:0,W:0};
+
+// ─── DECK ────────────────────────────────────────────────────
+function mkDeck(){
+  let d=[];
+  for(let n=0;n<=9;n++){d.push({t:'N',v:n});d.push({t:'N',v:n});}
+  for(let n=1;n<=8;n++) d.push({t:'NA',v:n});
+  for(let i=0;i<4;i++) d.push({t:'FW',v:FW_VAL});
+  for(let i=0;i<4;i++) d.push({t:'GH',v:0});
+  for(let i=0;i<2;i++) d.push({t:'PT',v:0}); // PORTAIL — rare
+  for(let i=0;i<2;i++) d.push({t:'RP',v:0}); // RIPOSTE — rare
+  return shuffle(d);
+}
+const CC={N:'cn',NA:'cna',FW:'cfw',GH:'cgh',PT:'cpt',RP:'crp'};
+function chtml(c){
+  if(c.t==='N')  return `<div class="ctop" style="color:var(--cy)">STD</div><div class="cval cval-lg" style="color:var(--cy)">${c.v}</div><div class="card-shine"></div>`;
+  if(c.t==='NA') return `<div class="ctop" style="color:var(--gn)">NANO</div><div class="cval cval-sm" style="color:var(--gn)">+${c.v}</div><div class="csub" style="color:var(--gn)">PATCH</div><div class="card-shine"></div>`;
+  if(c.t==='FW') return `<div class="ctop" style="color:var(--ye)">PARE</div><div class="cval cval-sm" style="color:var(--ye)">▣</div><div class="csub" style="color:var(--ye)">FEU</div><div class="card-shine"></div>`;
+  if(c.t==='GH') return `<div class="ctop" style="color:var(--mg)">SPEC</div><div class="cval cval-sm" style="color:var(--mg)">◈</div><div class="csub" style="color:var(--mg)">TRE</div><div class="card-shine"></div>`;
+  if(c.t==='PT') return `<div class="ctop" style="color:#4af">PORT</div><div class="cval cval-sm" style="color:#4af">⟁</div><div class="csub" style="color:#4af">AIL</div><div class="card-shine"></div>`;
+  if(c.t==='RP') return `<div class="ctop" style="color:#f84">RIPO</div><div class="cval cval-sm" style="color:#f84">↩</div><div class="csub" style="color:#f84">STE</div><div class="card-shine"></div>`;
+}
+function cdesc(c){
+  if(c.t==='N')  return `Standard [${c.v}] — ${c.v} déplacement(s). ${c.v} dégâts en duel.`;
+  if(c.t==='NA') return `Nano-Patch [+${c.v}] — ${c.v} déplacement(s). Soigne ${c.v} PV en duel.`;
+  if(c.t==='FW') return `Pare-Feu — Bloquer 1 case (3 tours) OU Doubler (+4 mvt). En duel : double attaque, dégâts = 4 + 2e carte.`;
+  if(c.t==='GH') return `Spectre — Détruit un mur adjacent (permanent). En duel : fuite immédiate, aucune élimination.`;
+  if(c.t==='PT') return `Portail [RARE] — Téléporte sur le téléporteur de ton choix. En duel : fuite + téléportation instantanée.`;
+  if(c.t==='RP') return `Riposte [RARE] — Annule le dernier déplacement d'un adversaire (il revient en arrière). En duel : renvoie les derniers dégâts reçus à l'attaquant.`;
+}
+
+// ─── UTILS ───────────────────────────────────────────────────
+function rnd(n){return Math.floor(Math.random()*n);}
+function shuffle(a){let b=[...a];for(let i=b.length-1;i>0;i--){let j=rnd(i+1);[b[i],b[j]]=[b[j],b[i]];}return b;}
+function dealTo(pi,n){
+  const p=G.pl[pi];
+  for(let i=0;i<n;i++){if(!G.deck.length)G.deck=mkDeck();p.hand.push(G.deck.pop());}
+}
+function addLog(id,msg,cls){
+  const el=document.getElementById(id);
+  const d=document.createElement('div');d.className=cls||'';d.innerHTML='<span style="color:rgba(0,229,255,.2)">›</span> '+msg;
+  el.appendChild(d);el.scrollTop=el.scrollHeight;
+}
+const gl=(m,c)=>addLog('glog',m,c);
+const dl=(m,c)=>addLog('dlog',m,c);
+function show(s){
+  document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));
+  document.getElementById('screen-'+s).classList.add('active');
+}
+const ALLPH=['ph-pick','ph-move','ph-fw-choice','ph-fw-block','ph-fw-double','ph-ghost-dir','ph-portal','ph-riposte'];
+function hideAll(){ALLPH.forEach(id=>document.getElementById(id).style.display='none');}
+
+// ─── SETUP ───────────────────────────────────────────────────
+let G={},SPC=2;
+(function(){
+  const g=document.getElementById('pc-grid');
+  for(let i=2;i<=8;i++){
+    const b=document.createElement('button');
+    b.className='pc-btn'+(i===2?' on':'');b.textContent=i;b.id='pcb'+i;
+    b.onclick=()=>setPc(i);g.appendChild(b);
+  }
+  renderNames();
+})();
+function setPc(n){
+  SPC=n;
+  document.querySelectorAll('.pc-btn').forEach(b=>b.classList.remove('on'));
+  document.getElementById('pcb'+n).classList.add('on');
+  renderNames();
+}
+function renderNames(){
+  let h='';
+  for(let i=0;i<SPC;i++){
+    const c=COLORS[i],prev=document.getElementById('pi'+i),val=prev?prev.value:'';
+    h+=`<div class="prow">
+      <div class="pdot" style="background:${c};box-shadow:0 0 8px ${c};color:${c}"></div>
+      <input type="text" id="pi${i}" placeholder="${DNAMES[i]}" maxlength="10" value="${val}" style="border-bottom-color:${c}44">
+    </div>`;
+  }
+  document.getElementById('pname-inputs').innerHTML=h;
+}
+
+// ─── MAZE ────────────────────────────────────────────────────
+function genMaze(w,h){
+  const c=[];
+  for(let y=0;y<h;y++){c[y]=[];for(let x=0;x<w;x++)c[y][x]={N:1,S:1,E:1,W:1,v:0};}
+  function dfs(x,y){
+    c[y][x].v=1;
+    for(const d of shuffle(['N','S','E','W'])){
+      const nx=x+DDX[d],ny=y+DDY[d];
+      if(nx>=0&&nx<w&&ny>=0&&ny<h&&!c[ny][nx].v){c[y][x][d]=0;c[ny][nx][OPP[d]]=0;dfs(nx,ny);}
+    }
+  }
+  dfs(0,0);return c;
+}
+
+// ─── CANVAS DRAW ─────────────────────────────────────────────
+function drawMaze(){
+  const cv=document.getElementById('cvs'),ctx=cv.getContext('2d'),C=CELL;
+  cv.width=MW*C+2;cv.height=MH*C+2;
+  // BG
+  ctx.fillStyle='#010614';ctx.fillRect(0,0,cv.width,cv.height);
+  // subtle grid
+  ctx.strokeStyle='rgba(0,40,100,.08)';ctx.lineWidth=1;
+  for(let x=0;x<=MW;x++){ctx.beginPath();ctx.moveTo(x*C+1,1);ctx.lineTo(x*C+1,MH*C+1);ctx.stroke();}
+  for(let y=0;y<=MH;y++){ctx.beginPath();ctx.moveTo(1,y*C+1);ctx.lineTo(MW*C+1,y*C+1);ctx.stroke();}
+  // blocked cells
+  for(const bl of G.blocked){
+    const px=bl.x*C+1,py=bl.y*C+1;
+    // orange glow fill
+    const gr=ctx.createRadialGradient(px+C/2,py+C/2,0,px+C/2,py+C/2,C);
+    gr.addColorStop(0,'rgba(255,100,0,.18)');gr.addColorStop(1,'rgba(255,60,0,.04)');
+    ctx.fillStyle=gr;ctx.fillRect(px,py,C,C);
+    ctx.strokeStyle='rgba(255,100,0,.5)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(px+2,py+2);ctx.lineTo(px+C-2,py+C-2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(px+C-2,py+2);ctx.lineTo(px+2,py+C-2);ctx.stroke();
+    ctx.fillStyle='rgba(255,140,0,.8)';ctx.font='bold 8px monospace';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(Math.ceil(bl.turns/G.pl.length),px+C/2,py+C/2);
+  }
+  // teleporters
+  const tAnim=Date.now()/800;
+  for(const tl of (G.teles||[])){
+    const px=tl.x*C+1,py=tl.y*C+1,cx2=px+C/2,cy2=py+C/2;
+    const col=TELE_COLORS[tl.pair];
+    const pulse=.7+Math.sin(tAnim*2+(tl.pair*3.14+tl.end))*0.3;
+    // fill bg
+    const tgr=ctx.createRadialGradient(cx2,cy2,0,cx2,cy2,C/2);
+    tgr.addColorStop(0,col+'40');tgr.addColorStop(1,col+'00');
+    ctx.fillStyle=tgr;ctx.fillRect(px,py,C,C);
+    // spinning ring
+    ctx.save();ctx.translate(cx2,cy2);
+    ctx.rotate(tAnim*(tl.end===0?1:-1));
+    ctx.strokeStyle=col;ctx.lineWidth=1.5;
+    ctx.globalAlpha=pulse;
+    ctx.shadowBlur=10;ctx.shadowColor=col;
+    ctx.beginPath();ctx.arc(0,0,C/2-5,0,Math.PI*1.7);ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,C/2-8,Math.PI,.3);ctx.stroke();
+    ctx.shadowBlur=0;ctx.globalAlpha=1;
+    ctx.restore();
+    // inner diamond
+    ctx.fillStyle=col+'cc';
+    ctx.shadowBlur=8;ctx.shadowColor=col;
+    ctx.beginPath();ctx.moveTo(cx2,cy2-5);ctx.lineTo(cx2+4,cy2);ctx.lineTo(cx2,cy2+5);ctx.lineTo(cx2-4,cy2);ctx.closePath();ctx.fill();
+    ctx.shadowBlur=0;
+    // label
+    ctx.fillStyle='rgba(0,0,0,.75)';ctx.font=`bold 8px 'Share Tech Mono',monospace`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(TELE_LABELS[tl.pair]+(tl.end+1),cx2,cy2);
+  }
+  // walls
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+    const cell=G.maze[y][x],px=x*C+1,py=y*C+1;
+    if(cell.N)dw(ctx,px,py,px+C,py,x,y,'N');
+    if(cell.W)dw(ctx,px,py,px,py+C,x,y,'W');
+    if(y===MH-1&&cell.S)dw(ctx,px,py+C,px+C,py+C,x,y,'S');
+    if(x===MW-1&&cell.E)dw(ctx,px+C,py,px+C,py+C,x,y,'E');
+  }
+  // players
+  const now=Date.now();
+  for(const p of G.pl){
+    if(!p.alive)continue;
+    const cx=p.x*C+C/2+1,cy=p.y*C+C/2+1;
+    const isActive=G.pl.indexOf(p)===G.ci;
+    // glow halo
+    const gr2=ctx.createRadialGradient(cx,cy,0,cx,cy,C/2+2);
+    gr2.addColorStop(0,p.color+'44');gr2.addColorStop(1,p.color+'00');
+    ctx.fillStyle=gr2;ctx.beginPath();ctx.arc(cx,cy,C/2+2,0,Math.PI*2);ctx.fill();
+    // outer ring for active
+    if(isActive){
+      ctx.strokeStyle=p.color;ctx.lineWidth=1;ctx.globalAlpha=.4;
+      ctx.beginPath();ctx.arc(cx,cy,C/2-1,0,Math.PI*2);ctx.stroke();
+      ctx.globalAlpha=1;
+    }
+    // main circle
+    ctx.shadowBlur=16;ctx.shadowColor=p.color;
+    const r=C/2-5;
+    const fg=ctx.createRadialGradient(cx-r*.2,cy-r*.2,0,cx,cy,r);
+    fg.addColorStop(0,p.color);fg.addColorStop(1,p.color+'aa');
+    ctx.fillStyle=fg;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;
+    // initial
+    ctx.fillStyle='rgba(0,0,0,.9)';
+    ctx.font=`bold ${Math.round(C*.38)}px 'Share Tech Mono',monospace`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(p.name[0].toUpperCase(),cx,cy);
+    // HP indicator dot under player
+    const hpFrac=p.hp/MAX_HP;
+    ctx.fillStyle=hpFrac>.6?p.color:hpFrac>.3?'#ffe600':'#ff2244';
+    ctx.beginPath();ctx.arc(cx,cy+r+3,1.5,0,Math.PI*2);ctx.fill();
+  }
+}
+function dw(ctx,x1,y1,x2,y2){
+  // vary wall color subtly
+  const rnd01=Math.random();
+  if(rnd01>.97){ctx.strokeStyle='rgba(255,0,128,.85)';}
+  else if(rnd01>.93){ctx.strokeStyle='rgba(0,229,255,.6)';}
+  else{ctx.strokeStyle='rgba(0,180,255,.75)';}
+  ctx.lineWidth=2;
+  ctx.shadowBlur=4;ctx.shadowColor='rgba(0,180,255,.5)';
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.shadowBlur=0;
+}
+
+// ─── STATUS ──────────────────────────────────────────────────
+let turnCount=1;
+function renderStatus(){
+  let h='';
+  for(let i=0;i<G.pl.length;i++){
+    const p=G.pl[i],pct=Math.max(0,(p.hp/MAX_HP)*100),act=i===G.ci;
+    const hpColor=pct>60?p.color:pct>30?'#ffe600':'#ff2244';
+    h+=`<div class="pbar${p.alive?'':' dead'}${act?' act':''}" style="${act?'border-color:'+p.color+'33;':''}">
+      <div style="width:9px;height:9px;border-radius:50%;background:${p.color};box-shadow:0 0 6px ${p.color};flex-shrink:0"></div>
+      <div class="pname" style="color:${p.color}">${p.name}</div>
+      <div class="hpt"><div class="hpf" style="width:${pct}%;background:linear-gradient(90deg,${hpColor},${hpColor}cc)"></div></div>
+      <div class="php" style="color:${hpColor}">${p.hp}</div>
+      ${!p.alive?'<span style="font-size:11px;margin-left:2px;">☠</span>':''}
+    </div>`;
+  }
+  document.getElementById('pstatus').innerHTML=h;
+}
+function renderTurn(){
+  const p=G.pl[G.ci];
+  document.getElementById('tnb').innerHTML=`
+    <div class="tnb" style="border-left-color:${p.color}">
+      <div class="tnb-dot" style="background:${p.color};box-shadow:0 0 8px ${p.color}"></div>
+      <span class="tnb-txt" style="color:${p.color}">${p.name.toUpperCase()}</span>
+      <span style="font-size:8px;color:rgba(255,255,255,.2);letter-spacing:2px;margin-left:auto">TOUR ${turnCount}</span>
+    </div>`;
+}
+function renderAll(){renderStatus();renderTurn();drawMaze();showPhase();}
+
+// teleporter animation loop
+let _teleAnim=null;
+function startTeleAnim(){
+  if(_teleAnim)return;
+  function loop(){if(!G.teles||!G.teles.length){_teleAnim=null;return;}drawMaze();_teleAnim=requestAnimationFrame(loop);}
+  _teleAnim=requestAnimationFrame(loop);
+}
+
+// ─── PHASE DISPLAY ───────────────────────────────────────────
+function showPhase(){
+  hideAll();
+  const p=G.pl[G.ci];
+  if(G.phase==='pick'){
+    document.getElementById('ph-pick').style.display='block';
+    document.getElementById('pick-name').textContent=p.name;
+    document.getElementById('infobar').textContent='Sélectionne une carte pour jouer.';
+    let h='';
+    p.hand.forEach((c,i)=>h+=`<div class="card ${CC[c.t]}" onclick="pickCard(${i})" ontouchstart="document.getElementById('infobar').textContent='${cdesc(c).replace(/'/g,"&apos;")}'}" onmouseenter="document.getElementById('infobar').textContent='${cdesc(c).replace(/'/g,"&apos;")}'}">${chtml(c)}</div>`);
+    document.getElementById('hand-pick').innerHTML=h;
+  } else if(G.phase==='move'){
+    document.getElementById('ph-move').style.display='block';
+    document.getElementById('mvleft').textContent=G.movesLeft;
+  } else if(G.phase==='fw-choice'){
+    document.getElementById('ph-fw-choice').style.display='block';
+  } else if(G.phase==='fw-block'){
+    document.getElementById('ph-fw-block').style.display='block';
+  } else if(G.phase==='fw-double'){
+    document.getElementById('ph-fw-double').style.display='block';
+    let h='';
+    p.hand.forEach((c,i)=>h+=`<div class="card ${CC[c.t]}" onclick="fwPickSecond(${i})">${chtml(c)}</div>`);
+    document.getElementById('hand-fw-double').innerHTML=h;
+  } else if(G.phase==='ghost-dir'){
+    document.getElementById('ph-ghost-dir').style.display='block';
+  } else if(G.phase==='portal'){
+    document.getElementById('ph-portal').style.display='block';
+    renderPortalChoices('portal-choices',false);
+  } else if(G.phase==='riposte'){
+    document.getElementById('ph-riposte').style.display='block';
+    renderRiposteChoices();
+  }
+}
+
+// ─── GAME START ──────────────────────────────────────────────
+function startGame(){
+  const pl=[];
+  for(let i=0;i<SPC;i++){
+    const inp=document.getElementById('pi'+i);
+    pl.push({id:i,name:(inp&&inp.value.trim())||DNAMES[i],color:COLORS[i],x:0,y:0,hp:START_HP,hand:[],alive:true});
+  }
+  turnCount=1;
+  G={phase:'pick',maze:genMaze(MW,MH),pl,deck:mkDeck(),ci:0,movesLeft:0,duel:null,blocked:[],teles:[],lastMoves:{},lastDuelDmg:0};
+  const taken=[];
+  for(const p of G.pl){let x,y;do{x=rnd(MW);y=rnd(MH);}while(taken.some(t=>t.x===x&&t.y===y));p.x=x;p.y=y;taken.push({x,y});}
+  // teleporter pairs
+  const teles=[];
+  for(let pr=0;pr<TELE_PAIRS;pr++){
+    for(let e=0;e<2;e++){
+      let x,y;do{x=rnd(MW);y=rnd(MH);}while(taken.some(t=>t.x===x&&t.y===y));
+      teles.push({pair:pr,end:e,x,y});taken.push({x,y});
+    }
+  }
+  G.teles=teles;
+  for(let i=0;i<G.pl.length;i++) dealTo(i,HAND);
+  document.getElementById('glog').innerHTML='';
+  show('game');renderAll();startTeleAnim();
+  gl(`${G.pl.length} survivants dans le labyrinthe. Bonne chance.`,'lc');
+  gl(`Tour de ${G.pl[0].name}.`,'lc');
+}
+
+// ─── PICK CARD ───────────────────────────────────────────────
+function pickCard(idx){
+  if(G.phase!=='pick')return;
+  const p=G.pl[G.ci],c=p.hand[idx];
+  p.hand.splice(idx,1);dealTo(G.ci,1);
+  if(c.t==='N'||c.t==='NA'){
+    if(c.v===0){gl(`${p.name} joue 0 — aucun déplacement.`);nextPlayer();return;}
+    // save position before moving
+    G.lastMoves[G.ci]={pi:G.ci,x:p.x,y:p.y};
+    G.movesLeft=c.v;G.phase='move';
+    gl(`${p.name} joue ${c.t==='NA'?'Nano-Patch('+c.v+')':'['+c.v+']'} — ${c.v} dépl.`,'lc');
+    showPhase();
+  } else if(c.t==='FW'){
+    G.lastMoves[G.ci]={pi:G.ci,x:p.x,y:p.y};
+    G.phase='fw-choice';gl(`${p.name} joue Pare-Feu.`,'ly');showPhase();
+  } else if(c.t==='GH'){
+    G.phase='ghost-dir';gl(`${p.name} joue Spectre.`,'lm');showPhase();
+  } else if(c.t==='PT'){
+    G.phase='portal';gl(`${p.name} joue Portail !`,'lpt');showPhase();
+  } else if(c.t==='RP'){
+    G.phase='riposte';gl(`${p.name} joue Riposte !`,'lrp');showPhase();
+  }
+}
+
+// ─── FIREWALL ────────────────────────────────────────────────
+function fwChoose(mode){G.phase=mode==='block'?'fw-block':'fw-double';showPhase();}
+function fwBlock(dir){
+  const p=G.pl[G.ci],nx=p.x+DDX[dir],ny=p.y+DDY[dir];
+  if(nx<0||nx>=MW||ny<0||ny>=MH){gl('Hors limites !');return;}
+  if(G.pl.some(q=>q.alive&&q.x===nx&&q.y===ny)){gl('Case occupée !');return;}
+  const ex=G.blocked.find(b=>b.x===nx&&b.y===ny);
+  if(ex)ex.turns=3*G.pl.length;
+  else G.blocked.push({x:nx,y:ny,turns:3*G.pl.length});
+  flash('rgba(255,200,0,.15)');
+  gl(`${p.name} verrouille la case — 3 tours !`,'ly');
+  drawMaze();nextPlayer();
+}
+function fwPickSecond(idx){
+  const p=G.pl[G.ci],c2=p.hand[idx];
+  p.hand.splice(idx,1);dealTo(G.ci,1);
+  G.movesLeft=FW_VAL+c2.v;G.phase='move';
+  gl(`${p.name} Pare-Feu + [${c2.v}] = ${G.movesLeft} dépl.`,'ly');showPhase();
+}
+function ghostWall(dir){
+  const p=G.pl[G.ci];
+  if(!G.maze[p.y][p.x][dir]){gl('Aucun mur ici.');return;}
+  G.maze[p.y][p.x][dir]=0;
+  const nx=p.x+DDX[dir],ny=p.y+DDY[dir];
+  if(nx>=0&&nx<MW&&ny>=0&&ny<MH)G.maze[ny][nx][OPP[dir]]=0;
+  flash('rgba(255,0,128,.2)');
+  gl(`${p.name} détruit un mur — passage permanent !`,'lm');
+  drawMaze();nextPlayer();
+}
+function ghostCancel(){
+  G.pl[G.ci].hand.push({t:'GH',v:0});G.phase='pick';showPhase();
+  gl('Annulé — Spectre retourné en main.');
+}
+
+// ─── PORTAIL ────────────────────────────────────────────────
+function renderPortalChoices(elId,isDuel){
+  const el=document.getElementById(elId);
+  let h='';
+  for(const tl of G.teles){
+    const col=TELE_COLORS[tl.pair];
+    const lbl=TELE_LABELS[tl.pair]+(tl.end+1);
+    const fn=isDuel?`duelPortalGo(${tl.pair},${tl.end})`:`portalGo(${tl.pair},${tl.end})`;
+    h+=`<button onclick="${fn}" style="flex:1;min-width:60px;background:rgba(68,170,255,.06);border:1px solid rgba(68,170,255,.3);color:#4af;font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:2px;padding:10px 6px;cursor:pointer;clip-path:polygon(6px 0%,100% 0%,100% calc(100% - 6px),calc(100% - 6px) 100%,0% 100%,0% 6px);">
+      <div style="color:${col};font-size:14px;margin-bottom:3px;">⟁</div>
+      <div style="color:#4af">${lbl}</div>
+    </button>`;
+  }
+  el.innerHTML=h;
+}
+function portalGo(pair,end){
+  const tl=G.teles.find(t=>t.pair===pair&&t.end===end);
+  if(!tl)return;
+  const p=G.pl[G.ci];
+  p.x=tl.x;p.y=tl.y;
+  flash('rgba(68,170,255,.45)');
+  gl(`⟁ ${p.name} se téléporte via Portail → ${TELE_LABELS[pair]}${end+1} !`,'lpt');
+  drawMaze();nextPlayer();
+}
+function portalCancel(){
+  G.pl[G.ci].hand.push({t:'PT',v:0});G.phase='pick';showPhase();
+  gl('Annulé — Portail retourné en main.');
+}
+
+// ─── RIPOSTE ────────────────────────────────────────────────
+function renderRiposteChoices(){
+  const el=document.getElementById('riposte-choices');
+  const alive=G.pl.filter((p,i)=>p.alive&&i!==G.ci&&G.lastMoves[i]!==undefined);
+  if(!alive.length){
+    el.innerHTML='<div style="font-size:10px;color:rgba(255,136,40,.5);text-align:center;padding:8px;">Aucun adversaire avec un mouvement à annuler.</div>';
+    return;
+  }
+  let h='';
+  for(const p of alive){
+    const pi=G.pl.indexOf(p);
+    h+=`<button onclick="riposteTarget(${pi})" style="flex:1;min-width:70px;background:rgba(255,136,40,.06);border:1px solid ${p.color}44;color:${p.color};font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:10px 6px;cursor:pointer;clip-path:polygon(6px 0%,100% 0%,100% calc(100% - 6px),calc(100% - 6px) 100%,0% 100%,0% 6px);">
+      <div style="font-size:13px;margin-bottom:3px;">↩</div>${p.name}
+    </button>`;
+  }
+  el.innerHTML=h;
+}
+function riposteTarget(pi){
+  const lm=G.lastMoves[pi];
+  if(!lm){gl('Pas de déplacement à annuler pour ce joueur.');return;}
+  const victim=G.pl[pi];
+  const prev={x:lm.x,y:lm.y};
+  victim.x=prev.x;victim.y=prev.y;
+  delete G.lastMoves[pi];
+  flash('rgba(255,136,40,.35)');
+  gl(`↩ ${G.pl[G.ci].name} riposte — ${victim.name} recule à sa position précédente !`,'lrp');
+  drawMaze();nextPlayer();
+}
+function duelPortalGo(pair,end){
+  const tl=G.teles.find(t=>t.pair===pair&&t.end===end);
+  if(!tl||!G.duel)return;
+  const{ci}=G.duel.portalFlight||{ci:G.duel.ai};
+  const p=G.pl[ci];
+  p.x=tl.x;p.y=tl.y;
+  flash('rgba(68,170,255,.5)');
+  dl(`⟁ ${p.name} fuit via Portail → ${TELE_LABELS[pair]}${end+1} !`,'lpt');
+  gl(`${p.name} fuit le duel par Portail !`,'lpt');
+  document.getElementById('ph-duel-portal').style.display='none';
+  document.getElementById('duel-hand').style.display='flex';
+  G.duel=null;G.phase='pick';
+  setTimeout(()=>{show('game');nextPlayer();},900);
+}
+function riposteCancel(){
+  G.pl[G.ci].hand.push({t:'RP',v:0});G.phase='pick';showPhase();
+  gl('Annulé — Riposte retourné en main.');
+}
+function move(dir){
+  if(G.phase!=='move'||G.movesLeft<=0)return;
+  const p=G.pl[G.ci];
+  if(G.maze[p.y][p.x][dir]){gl('⬛ Mur !');return;}
+  const nx=p.x+DDX[dir],ny=p.y+DDY[dir];
+  if(G.blocked.some(b=>b.x===nx&&b.y===ny)){gl('⬛ Case verrouillée !','ly');return;}
+  p.x=nx;p.y=ny;G.movesLeft--;
+  // teleporter check
+  const tHit=G.teles.find(t=>t.x===p.x&&t.y===p.y);
+  if(tHit){
+    const dest=G.teles.find(t=>t.pair===tHit.pair&&t.end!==tHit.end);
+    if(dest){
+      p.x=dest.x;p.y=dest.y;
+      flash('rgba(160,0,255,.4)');
+      gl(`⟁ ${p.name} se téléporte via [${TELE_LABELS[tHit.pair]}] !`,'lm');
+    }
+  }
+  const hit=G.pl.find((o,i)=>o.alive&&i!==G.ci&&o.x===p.x&&o.y===p.y);
+  if(hit){
+    gl(`${p.name} croise ${hit.name} — DUEL !`,'lm');
+    drawMaze();
+    flash('rgba(255,0,128,.3)');
+    setTimeout(()=>startDuel(G.ci,G.pl.indexOf(hit)),450);return;
+  }
+  drawMaze();document.getElementById('mvleft').textContent=G.movesLeft;
+  if(G.movesLeft===0)setTimeout(endMove,220);
+}
+function endMove(){
+  G.blocked=G.blocked.map(b=>({...b,turns:b.turns-1})).filter(b=>b.turns>0);
+  G.phase='pick';nextPlayer();
+}
+function nextPlayer(){
+  let idx=G.ci,tries=0;
+  do{idx=(idx+1)%G.pl.length;tries++;}while(!G.pl[idx].alive&&tries<=G.pl.length);
+  if(idx<G.ci)turnCount++;
+  G.ci=idx;G.phase='pick';G.movesLeft=0;
+  gl(`Tour de ${G.pl[idx].name}.`,'lc');
+  renderAll();
+}
+
+// ─── DUEL ────────────────────────────────────────────────────
+function startDuel(ai,di){
+  G.duel={ai,di,phase:'atk',fwPending:false};G.phase='duel';
+  document.getElementById('dlog').innerHTML='';
+  document.getElementById('ph-duel-fw').style.display='none';
+  renderDuel();show('duel');
+}
+function dvRow(p,ia,phase){
+  const pct=Math.max(0,(p.hp/MAX_HP)*100);
+  const hc=pct>60?p.color:pct>30?'#ffe600':'#ff2244';
+  return `<div style="width:9px;height:9px;border-radius:50%;background:${p.color};box-shadow:0 0 6px ${p.color};flex-shrink:0"></div>
+  <div style="color:${p.color};font-size:11px;min-width:58px;letter-spacing:1px">${p.name}</div>
+  <div class="hpt" style="flex:1"><div class="hpf" style="width:${pct}%;background:linear-gradient(90deg,${hc},${hc}cc)"></div></div>
+  <div style="font-family:'Orbitron',sans-serif;font-size:9px;color:${hc};min-width:32px;text-align:right">${p.hp}PV</div>
+  <div style="font-size:13px;margin-left:4px;opacity:${ia?1:0}">${phase==='atk'?'⚔':'🛡'}</div>`;
+}
+function renderDuel(){
+  const{ai,di,phase}=G.duel,atk=G.pl[ai],def=G.pl[di];
+  const atkEl=document.getElementById('duel-atk');
+  const defEl=document.getElementById('duel-def');
+  atkEl.innerHTML=dvRow(atk,phase==='atk',phase);
+  defEl.innerHTML=dvRow(def,phase==='def',phase);
+  atkEl.className='dvs'+(phase==='atk'?' active-fighter':'');
+  defEl.className='dvs'+(phase==='def'?' active-fighter':'');
+  const cur=phase==='atk'?atk:def;
+  document.getElementById('dins').innerHTML=phase==='atk'
+    ?`<span style="color:${atk.color}">${atk.name}</span> <span style="color:rgba(255,255,255,.3)">attaque</span>`
+    :`<span style="color:${def.color}">${def.name}</span> <span style="color:rgba(255,255,255,.3)">riposte</span>`;
+  document.getElementById('dhlabel').textContent=`MAIN DE ${cur.name.toUpperCase()}`;
+
+  const ci=phase==='atk'?ai:di;
+  if(G.duel.fwPending){
+    document.getElementById('ph-duel-fw').style.display='block';
+    document.getElementById('duel-hand').style.display='none';
+    let h='';
+    G.pl[ci].hand.forEach((c,i)=>h+=`<div class="card ${CC[c.t]}" onclick="duelFwSecond(${i})">${chtml(c)}</div>`);
+    document.getElementById('hand-duel-fw').innerHTML=h;
+  } else {
+    document.getElementById('ph-duel-fw').style.display='none';
+    document.getElementById('duel-hand').style.display='flex';
+    let h='';
+    G.pl[ci].hand.forEach((c,i)=>h+=`<div class="card ${CC[c.t]}" onclick="playDuelCard(${i})" ontouchstart="document.getElementById('duel-info').textContent='${cdesc(c).replace(/'/g,"&apos;")}'" onmouseenter="document.getElementById('duel-info').textContent='${cdesc(c).replace(/'/g,"&apos;")}'}">${chtml(c)}</div>`);
+    document.getElementById('duel-hand').innerHTML=h;
+  }
+}
+
+function playDuelCard(idx){
+  if(!G.duel||G.duel.fwPending)return;
+  const{ai,di,phase}=G.duel;
+  const ci=phase==='atk'?ai:di,oi=phase==='atk'?di:ai;
+  const cur=G.pl[ci],opp=G.pl[oi];
+  const c=cur.hand[idx];
+  cur.hand.splice(idx,1);dealTo(ci,1);
+  if(c.t==='GH'){
+    flash('rgba(255,0,128,.35)');
+    dl(`${cur.name} joue Spectre — FUITE !`,'lm');
+    gl(`${cur.name} fuit le duel avec Spectre !`,'lm');
+    G.duel=null;G.phase='pick';
+    setTimeout(()=>{show('game');nextPlayer();},800);return;
+  }
+  if(c.t==='PT'){
+    // show portal destination picker in duel
+    G.duel.portalFlight={ci,oi};
+    document.getElementById('duel-hand').style.display='none';
+    document.getElementById('ph-duel-portal').style.display='block';
+    renderPortalChoices('duel-portal-choices',true);
+    dl(`${cur.name} joue Portail — choisit une destination…`,'lpt');
+    return;
+  }
+  if(c.t==='RP'){
+    // reflect last damage dealt to cur back to opp
+    const dmg=G.lastDuelDmg||0;
+    if(dmg>0){
+      opp.hp-=dmg;
+      flash('rgba(255,136,40,.45)');
+      dl(`${cur.name} joue Riposte — renvoie ${dmg} dégâts à ${opp.name} → ${Math.max(0,opp.hp)} PV !`,'lrp');
+      G.lastDuelDmg=0;
+      if(opp.hp<=0){elimDuel(oi,ci);return;}
+    } else {
+      dl(`${cur.name} joue Riposte — aucun dégât à renvoyer.`,'lrp');
+    }
+    advDuel();return;
+  }
+  if(c.t==='FW'){
+    G.duel.fwPending=true;
+    dl(`${cur.name} joue Pare-Feu — double attaque !`,'ly');
+    renderDuel();return;
+  }
+  if(c.t==='NA'){
+    const heal=Math.min(c.v,MAX_HP-cur.hp);
+    cur.hp+=heal;
+    flash('rgba(0,255,157,.2)');
+    dl(`${cur.name} Nano-Patch — récupère ${heal} PV → ${cur.hp} PV.`,'lg');
+  } else {
+    opp.hp-=c.v;
+    G.lastDuelDmg=c.v;
+    flash('rgba(255,0,80,.25)');
+    dl(`${cur.name} inflige ${c.v} dégâts → ${opp.name} a ${Math.max(0,opp.hp)} PV.`,'lm');
+    if(opp.hp<=0){elimDuel(oi,ci);return;}
+  }
+  advDuel();
+}
+function duelFwSecond(idx){
+  const{ai,di,phase}=G.duel;
+  const ci=phase==='atk'?ai:di,oi=phase==='atk'?di:ai;
+  const cur=G.pl[ci],opp=G.pl[oi];
+  const c2=cur.hand[idx];cur.hand.splice(idx,1);dealTo(ci,1);
+  const dmg=FW_VAL+c2.v;opp.hp-=dmg;
+  G.lastDuelDmg=dmg;
+  flash('rgba(255,200,0,.25)');
+  dl(`${cur.name} Pare-Feu + [${c2.v}] = ${dmg} dégâts → ${opp.name} a ${Math.max(0,opp.hp)} PV !`,'ly');
+  G.duel.fwPending=false;
+  if(opp.hp<=0){elimDuel(oi,ci);return;}
+  advDuel();
+}
+function advDuel(){
+  G.duel.phase=G.duel.phase==='atk'?'def':'atk';
+  renderDuel();
+}
+function elimDuel(li,wi){
+  const l=G.pl[li],w=G.pl[wi];
+  l.hp=0;l.alive=false;
+  flash('rgba(255,0,80,.5)');
+  dl(`☠ ${l.name} éliminé par ${w.name} !`,'lm');
+  gl(`${l.name} éliminé ! ${w.name} survit.`,'lm');
+  const alive=G.pl.filter(p=>p.alive);
+  if(alive.length===1){
+    setTimeout(()=>{
+      document.getElementById('goname').innerHTML=`<span style="color:${alive[0].color}">${alive[0].name}</span>`;
+      show('gameover');
+    },1400);return;
+  }
+  G.duel=null;G.phase='pick';
+  setTimeout(()=>{show('game');G.ci=wi;nextPlayer();},1500);
+}
+
+function goSetup(){if(_teleAnim){cancelAnimationFrame(_teleAnim);_teleAnim=null;}show('setup');}
+</script>
+</body>
+</html>
